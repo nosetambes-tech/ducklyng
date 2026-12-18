@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Descargar llama.cpp (versión fijada)
-        run: ./scripts/fetch-llama.sh
+        run: bash scripts/fetch-llama.sh
 
       - name: Instalar NDK y CMake
         run: |
@@ -32,7 +32,9 @@ jobs:
           "$SDKMANAGER" "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Compilar APK
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: |
+          chmod +x gradlew scripts/fetch-llama.sh
+          ./gradlew --no-daemon :app:assembleRelease
 
       - name: Preparar archivo
         run: cp app/build/outputs/apk/release/app-release.apk Ducklyng.apk
