@@ -11,6 +11,15 @@ if [ -d llama.cpp/.git ]; then
   git -C llama.cpp fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
   git -C llama.cpp checkout --quiet "$TAG"
 else
-  git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp llama.cpp
+  # Reintenta: GitHub a veces corta la conexión a mitad de la descarga.
+  for attempt in 1 2 3 4; do
+    rm -rf llama.cpp
+    if git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp llama.cpp; then
+      break
+    fi
+    if [ "$attempt" = 4 ]; then echo "No se pudo descargar llama.cpp" >&2; exit 1; fi
+    echo "Intento $attempt falló; reintentando en 10 s..."
+    sleep 10
+  done
 fi
 echo "llama.cpp listo en $(pwd)/llama.cpp ($TAG)"
