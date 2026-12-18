@@ -233,6 +233,8 @@ fun SetupScreen(state: UiState, vm: ChatViewModel) {
                 InstalledRow(
                     model = m,
                     canDelete = !(m.active && state.canLeaveSetup),
+                    // Si el modelo "en uso" no se pudo cargar, debe poder reintentarse o cambiarse.
+                    showUse = !m.active || !state.canLeaveSetup,
                     enabled = !setup.busy,
                     onUse = { vm.useInstalled(m.fileName) },
                     onDelete = { toDelete = m },
@@ -355,6 +357,7 @@ private fun ModelRow(
 private fun InstalledRow(
     model: InstalledModel,
     canDelete: Boolean,
+    showUse: Boolean,
     enabled: Boolean,
     onUse: () -> Unit,
     onDelete: () -> Unit,
@@ -376,7 +379,7 @@ private fun InstalledRow(
                 color = cs.onSurfaceVariant,
             )
         }
-        if (!model.active) {
+        if (showUse) {
             FilledTonalButton(onClick = onUse, enabled = enabled) { Text("Usar") }
         }
         if (canDelete) {
