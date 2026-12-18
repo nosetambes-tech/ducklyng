@@ -2,6 +2,7 @@
 
 Chat con una IA que corre **100 % en tu teléfono Android**, sin internet y sin enviar nada a ningún servidor.
 
+- Logo: un pato robótico 🤖🦆.
 - Interfaz moderna con Jetpack Compose y Material 3 (modo claro y oscuro automático).
 - Motor: [llama.cpp](https://github.com/ggml-org/llama.cpp) (versión fijada en `scripts/fetch-llama.sh`).
 - Respuestas que aparecen palabra por palabra, botón de detener, historial de conversaciones guardado en el teléfono.
@@ -20,20 +21,17 @@ La primera compilación tarda bastante (compila llama.cpp para varias variantes 
 Para instalarlo, abre el APK en el teléfono y permite "instalar apps de origen desconocido" cuando te lo pida.
 Requiere Android 10 o superior y un procesador de 64 bits (arm64).
 
-## Primer uso: elige cómo conseguir el modelo
+## Primer uso: importar un modelo
 
-Al abrir la app por primera vez eliges una de dos opciones (solo se hace una vez):
-
-| Opción | Qué hace | Internet |
-|---|---|---|
-| **Descargar** | Baja un modelo del catálogo (Gemma 3 1B, Llama 3.2 1B, Qwen 2.5 1.5B o 0.5B). Si se corta, continúa donde quedó. | Solo para la descarga |
-| **Importar archivo** | Eliges un `.gguf` que ya tengas en el teléfono y la app lo copia. | No |
-
-Después de eso todo funciona sin conexión. Desde el menú ⋮ → *Cambiar modelo* puedes cambiar, agregar o borrar modelos.
+La app **no tiene permiso de internet**: no descarga nada ni envía nada. Al abrirla por primera vez eliges un archivo de modelo
+en formato **GGUF** que ya tengas en el teléfono (por ejemplo en Descargas) y la app lo copia a su almacenamiento privado.
+Desde el menú ⋮ → *Cambiar modelo* puedes importar otros, cambiar entre ellos o borrarlos.
 
 ### Modelos recomendados para 4 GB de RAM
 
-| Modelo | Tamaño (Q4_K_M) |
+Busca la versión **Q4_K_M** (`.gguf`) de cualquiera de estos:
+
+| Modelo | Tamaño aprox. |
 |---|---|
 | Gemma 3 1B (recomendado) | ~0.8 GB |
 | Llama 3.2 1B | ~0.8 GB |
@@ -45,7 +43,7 @@ Contexto: 4096 tokens. Cierra otras apps mientras chateas para ir más fluido.
 ## Estructura
 
 ```
-app/    App en Kotlin + Compose (pantallas, descarga/importación de modelos, historial)
+app/    App en Kotlin + Compose (pantallas, importación de modelos, historial)
 lib/    Motor de inferencia (JNI + llama.cpp), basado en examples/llama.android de llama.cpp
 scripts/fetch-llama.sh      Descarga llama.cpp en ./llama.cpp en la versión fijada
 .github/workflows/build-apk.yml   Compila el APK en GitHub Actions

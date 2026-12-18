@@ -21,8 +21,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.util.UUID
 
 enum class Stage { BOOT, SETUP, LOADING, CHAT }
@@ -79,27 +77,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ------------------------------------------------------------------ configuración del modelo
-
-    fun startDownload(model: ModelInfo) {
-        if (_state.value.setup.busy) return
-        setupJob = viewModelScope.launch {
-            _state.update {
-                it.copy(setup = it.setup.copy(busy = true, busyLabel = "Descargando ${model.name}…",
-                    progress = null, progressText = "Conectando…", error = null))
-            }
-            try {
-                val file = store.download(model) { done, total -> publishProgress(done, total) }
-                endBusy(null)
-                loadModel(file)
-            } catch (e: CancellationException) {
-                endBusy(null)
-                throw e
-            } catch (e: Exception) {
-                endBusy("No se pudo descargar: ${friendly(e)}")
-            }
-        }
-    }
+    // ------------------------------------------------------------------ configuración del modelo (importar archivo)
 
     fun importModel(uri: Uri) {
         if (_state.value.setup.busy) return
@@ -157,11 +135,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun friendly(e: Exception): String = when (e) {
-        is UnknownHostException -> "no hay conexión a internet."
-        is SocketTimeoutException -> "la conexión tardó demasiado. Vuelve a intentarlo, la descarga continuará donde quedó."
-        else -> e.message ?: e.javaClass.simpleName
-    }
+    private fun friendly(e: Exception): String = e.message ?: e.javaClass.simpleName
 
     private fun refreshInstalled() {
         val active = store.activeModelName
@@ -175,7 +149,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         loadJob?.cancel()
         generationJob?.cancel()
         _state.update {
-            it.copy(stage = Stage.LOADING, modelName = ModelCatalog.displayName(file.name),
+            it.copy(stage = Stage.LOADING, modelName = ModelNames.display(file.name),
                 generating = false, preparing = false)
         }
         loadJob = viewModelScope.launch {

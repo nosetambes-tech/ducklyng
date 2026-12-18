@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Solo se usa para la descarga única del modelo. El chat funciona sin conexión. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Sin permiso de internet a propósito: nada de lo que escribas puede salir del teléfono. -->
 
     <application
         android:allowBackup="false"
