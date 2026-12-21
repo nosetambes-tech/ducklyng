@@ -1,13 +1,8 @@
-# llama.cpp se descarga con scripts/fetch-llama.sh (versión fijada)
-/llama.cpp/
-
 .gradle/
 build/
 **/build/
-.cxx/
-**/.cxx/
 local.properties
 .idea/
 *.iml
 .DS_Store
-Ducklyng.apk
+Ducklyng-Teclado.apk

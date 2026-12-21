@@ -1,51 +1,48 @@
-# 🦆 Ducklyng
+# 🤖🦆 Ducklyng Teclado
 
-Chat con una IA que corre **100 % en tu teléfono Android**, sin internet y sin enviar nada a ningún servidor.
+Un teclado para Android en español, rápido, bonito y **sin internet**: la app ni siquiera tiene permiso de red, así que lo que
+escribes nunca sale de tu teléfono ni se guarda en ningún historial.
 
-- Logo: un pato robótico 🤖🦆.
-- Interfaz moderna con Jetpack Compose y Material 3 (modo claro y oscuro automático).
-- Motor: [llama.cpp](https://github.com/ggml-org/llama.cpp) (versión fijada en `scripts/fetch-llama.sh`).
-- Respuestas que aparecen palabra por palabra, botón de detener, historial de conversaciones guardado en el teléfono.
-- Pensada para teléfonos de **4 GB de RAM** (modelos de ~1B parámetros en Q4).
+## Qué tiene
+
+- Distribución QWERTY en español con **ñ**, tema claro/oscuro automático y teclas redondeadas.
+- **Acentos con pulsación larga**: mantén `a`, `e`, `i`, `o`, `u`, `n`, `c`... para elegir á é í ó ú ü ñ ç; mantén `?` para `¿` y `!` para `¡`.
+- Números rápidos: mantén una letra de la fila superior para escribir su dígito (`q` → 1, `w` → 2...).
+- Mayúscula: un toque = una letra, doble toque = bloqueo; mayúscula automática al empezar frase.
+- Páginas de **números y símbolos**, y panel de **emojis** por categorías.
+- Botón de **pegar** del portapapeles y atajo a los ajustes en la franja superior.
+- Borrado que se repite al mantener, doble espacio = punto, vibración y vista previa de tecla (todo se puede apagar).
+- Mantén pulsada la barra espaciadora para cambiar de teclado.
+- Altura ajustable (baja, normal, alta). Se adapta a campos de número/teléfono y a botones de acción (Buscar, Enviar, Ir...).
+- Logo: un pato robótico.
 
 ## Conseguir el APK
 
 Cada vez que se sube un cambio a `main`, GitHub Actions compila el APK solo:
 
-1. Pestaña **Releases** → release `latest` → descarga `Ducklyng.apk`, **o**
-2. Pestaña **Actions** → última ejecución de *Build APK* → artefacto `Ducklyng-apk`.
+1. Pestaña **Releases** → release `latest` → descarga `Ducklyng-Teclado.apk`, **o**
+2. Pestaña **Actions** → última ejecución de *Build APK* → artefacto `Ducklyng-Teclado-apk`.
 
-También puedes lanzar la compilación a mano desde **Actions → Build APK → Run workflow**.
-La primera compilación tarda bastante (compila llama.cpp para varias variantes de CPU ARM).
+También puedes lanzarlo a mano en **Actions → Build APK → Run workflow**.
 
-Para instalarlo, abre el APK en el teléfono y permite "instalar apps de origen desconocido" cuando te lo pida.
-Requiere Android 10 o superior y un procesador de 64 bits (arm64).
+## Instalarlo y activarlo
 
-## Primer uso: importar un modelo
-
-La app **no tiene permiso de internet**: no descarga nada ni envía nada. Al abrirla por primera vez eliges un archivo de modelo
-en formato **GGUF** que ya tengas en el teléfono (por ejemplo en Descargas) y la app lo copia a su almacenamiento privado.
-Desde el menú ⋮ → *Cambiar modelo* puedes importar otros, cambiar entre ellos o borrarlos.
-
-### Modelos recomendados para 4 GB de RAM
-
-Busca la versión **Q4_K_M** (`.gguf`) de cualquiera de estos:
-
-| Modelo | Tamaño aprox. |
-|---|---|
-| Gemma 3 1B (recomendado) | ~0.8 GB |
-| Llama 3.2 1B | ~0.8 GB |
-| Qwen 2.5 1.5B | ~1.1 GB |
-| Qwen 2.5 0.5B | ~0.4 GB |
-
-Contexto: 4096 tokens. Cierra otras apps mientras chateas para ir más fluido.
+1. Abre el APK en el teléfono y permite "instalar apps de origen desconocido" si te lo pide. Requiere Android 8 o superior.
+2. Abre la app **Ducklyng Teclado**. Ahí hay dos botones:
+   - **Abrir ajustes de teclados** → enciende «Ducklyng».
+   - **Elegir teclado** → selecciona «Ducklyng».
+3. Toca cualquier campo de texto y listo. Hay un cuadro de prueba en la misma pantalla.
 
 ## Estructura
 
 ```
-app/    App en Kotlin + Compose (pantallas, importación de modelos, historial)
-lib/    Motor de inferencia (JNI + llama.cpp), basado en examples/llama.android de llama.cpp
-scripts/fetch-llama.sh      Descarga llama.cpp en ./llama.cpp en la versión fijada
+app/src/main/java/com/ducklyng/keyboard/
+  DucklyngIME.kt       Servicio del teclado (escribe en el campo de texto)
+  KeyboardView.kt      Teclado dibujado con Canvas (toques, acentos, vista previa)
+  Layouts.kt           Distribuciones: letras, símbolos, símbolos 2
+  EmojiPanel.kt, EmojiData.kt   Panel de emojis
+  SettingsActivity.kt  Pantalla de activación y ajustes
+  Prefs.kt, Palette.kt Preferencias, colores y medidas
 .github/workflows/build-apk.yml   Compila el APK en GitHub Actions
 ```
 
@@ -53,24 +50,19 @@ scripts/fetch-llama.sh      Descarga llama.cpp en ./llama.cpp en la versión fij
 
 ## Compilar en tu computador
 
-Necesitas Android Studio (o JDK 17 + Android SDK con NDK `29.0.13113456` y CMake `3.31.6`):
+Necesitas Android Studio (o JDK 17 + Android SDK 36):
 
 ```bash
-./scripts/fetch-llama.sh
 ./gradlew :app:assembleRelease
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Para usar otra versión de llama.cpp: `LLAMA_CPP_TAG=bXXXXX ./scripts/fetch-llama.sh`
-(las versiones nuevas pueden cambiar su API y requerir ajustes en `lib/src/main/cpp/ai_chat.cpp`).
-
 ## Sobre la llave de firma
 
 `app/ducklyng.jks` es una llave de uso personal incluida en el repositorio con contraseña pública. Sirve para que cada APK nuevo
-se instale encima del anterior sin desinstalar la app. No protege nada sensible; si publicas la app en una tienda, crea tu propia llave.
+se instale encima del anterior. No protege nada sensible; si publicas la app en una tienda, crea tu propia llave.
 
-## Límites conocidos
+## Límites actuales
 
-- Los modelos de 1B son pequeños: charlan bien pero se equivocan más que los asistentes en la nube.
-- Al abrir un chat antiguo, el modelo recibe un resumen del final de esa conversación (no recuerda todo el texto).
-- Velocidad esperada en 4 GB de RAM: unas pocas palabras por segundo.
+- Sin predicción de palabras ni autocorrección todavía.
+- Solo distribución en español (QWERTY).

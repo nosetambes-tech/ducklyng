@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -22,27 +22,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Descargar llama.cpp (versión fijada)
-        run: bash scripts/fetch-llama.sh
-
-      - name: Instalar NDK y CMake
+      - name: Instalar SDK de Android
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Compilar APK
         run: |
-          chmod +x gradlew scripts/fetch-llama.sh
+          chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease
 
       - name: Preparar archivo
-        run: cp app/build/outputs/apk/release/app-release.apk Ducklyng.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Ducklyng-Teclado.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ducklyng-apk
-          path: Ducklyng.apk
+          name: Ducklyng-Teclado-apk
+          path: Ducklyng-Teclado.apk
 
       - name: Publicar en Releases (última versión)
         if: github.ref == 'refs/heads/main'
@@ -50,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Ducklyng.apk \
-            --title "Ducklyng (última versión)" \
+          gh release create latest Ducklyng-Teclado.apk \
+            --title "Ducklyng Teclado (última versión)" \
             --notes "APK compilado automáticamente desde el commit ${GITHUB_SHA::7}." \
             --target "$GITHUB_SHA"

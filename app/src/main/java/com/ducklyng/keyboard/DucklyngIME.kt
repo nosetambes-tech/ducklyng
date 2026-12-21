@@ -1,0 +1,237 @@
+package com.ducklyng.keyboard
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.SystemClock
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+class DucklyngIME : InputMethodService(), KeyboardView.Listener {
+
+    private var keyboard: KeyboardView? = null
+    private var emoji: EmojiPanel? = null
+
+    private var shift = ShiftState.OFF
+    private var page = Page.LETTERS
+    private var lastShiftTap = 0L
+    private var lastSpace = 0L
+    private var builtHeightLevel = -1
+
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onCreateInputView(): View {
+        builtHeightLevel = Prefs.heightLevel(this)
+        val heightPx = Dims.totalPx(this)
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Palette.of(this).bg)
+        if (Build.VERSION.SDK_INT >= 35) {
+            // Android 15+: la ventana del teclado se dibuja bajo la barra de navegación.
+            ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                v.setPadding(0, 0, 0, bars.bottom)
+                insets
+            }
+        }
+
+        val kv = KeyboardView(this)
+        kv.listener = this
+        val ep = EmojiPanel(this, object : EmojiPanel.Callbacks {
+            override fun onEmoji(emoji: String) {
+                currentInputConnection?.commitText(emoji, 1)
+            }
+
+            override fun onBack() = showKeyboardPanel()
+
+            override fun onDelete() = deleteOne()
+        })
+
+        root.addView(kv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
+        root.addView(ep, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
+        ep.visibility = View.GONE
+        keyboard = kv
+        emoji = ep
+        return root
+    }
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        if (builtHeightLevel != Prefs.heightLevel(this)) setInputView(onCreateInputView())
+        val kv = keyboard ?: return
+        kv.refreshTheme()
+        kv.previewEnabled = Prefs.get(this, Prefs.PREVIEW)
+        kv.vibrateEnabled = Prefs.get(this, Prefs.VIBRATE)
+        showKeyboardPanel()
+
+        val cls = info.inputType and InputType.TYPE_MASK_CLASS
+        page = if (cls == InputType.TYPE_CLASS_NUMBER ||
+            cls == InputType.TYPE_CLASS_PHONE ||
+            cls == InputType.TYPE_CLASS_DATETIME
+        ) Page.SYMBOLS else Page.LETTERS
+        kv.setPage(page)
+        kv.enterLabel = enterLabelFor(info)
+        setShift(ShiftState.OFF)
+        applyAutoCap()
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        applyAutoCap()
+    }
+
+    // ------------------------------------------------------------------ teclas
+
+    override fun onText(text: String) {
+        currentInputConnection?.commitText(text, 1)
+        lastSpace = 0L
+        if (shift == ShiftState.ON) setShift(ShiftState.OFF)
+        applyAutoCap()
+    }
+
+    override fun onCode(code: Int) {
+        when (code) {
+            Codes.SHIFT -> toggleShift()
+            Codes.SYMBOLS -> changePage(Page.SYMBOLS)
+            Codes.SYMBOLS2 -> changePage(Page.SYMBOLS2)
+            Codes.LETTERS -> changePage(Page.LETTERS)
+            Codes.DELETE -> deleteOne()
+            Codes.ENTER -> pressEnter()
+            Codes.SPACE -> pressSpace()
+            Codes.EMOJI -> showEmojiPanel()
+            Codes.PASTE -> paste()
+            Codes.SETTINGS -> openSettings()
+            Codes.PICKER -> showPicker()
+        }
+    }
+
+    private fun toggleShift() {
+        val now = SystemClock.uptimeMillis()
+        when {
+            shift == ShiftState.LOCKED -> setShift(ShiftState.OFF)
+            shift == ShiftState.ON && now - lastShiftTap < 350 -> setShift(ShiftState.LOCKED)
+            shift == ShiftState.ON -> setShift(ShiftState.OFF)
+            else -> setShift(ShiftState.ON)
+        }
+        lastShiftTap = now
+    }
+
+    private fun setShift(s: ShiftState) {
+        shift = s
+        keyboard?.shiftState = s
+    }
+
+    private fun changePage(p: Page) {
+        page = p
+        keyboard?.setPage(p)
+        if (p == Page.LETTERS) applyAutoCap()
+    }
+
+    /** Mayúscula automática al empezar frase/campo, según lo que pida el campo de texto. */
+    private fun applyAutoCap() {
+        if (shift == ShiftState.LOCKED || page != Page.LETTERS) return
+        if (!Prefs.get(this, Prefs.AUTO_CAP)) return
+        val info = currentInputEditorInfo ?: return
+        if (info.inputType == InputType.TYPE_NULL) return
+        val ic = currentInputConnection ?: return
+        val caps = ic.getCursorCapsMode(info.inputType)
+        setShift(if (caps != 0) ShiftState.ON else ShiftState.OFF)
+    }
+
+    private fun deleteOne() {
+        val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)
+        if (selected != null && selected.isNotEmpty()) {
+            ic.commitText("", 1)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
+        lastSpace = 0L
+        applyAutoCap()
+    }
+
+    private fun pressEnter() {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo
+        val options = info?.imeOptions ?: 0
+        val action = options and EditorInfo.IME_MASK_ACTION
+        val plain = info == null ||
+            (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 ||
+            action == EditorInfo.IME_ACTION_NONE ||
+            action == EditorInfo.IME_ACTION_UNSPECIFIED
+        if (plain) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) else ic.performEditorAction(action)
+        lastSpace = 0L
+        applyAutoCap()
+    }
+
+    private fun pressSpace() {
+        val ic = currentInputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        var handled = false
+        if (Prefs.get(this, Prefs.DOUBLE_SPACE) && now - lastSpace < 350) {
+            val before = ic.getTextBeforeCursor(2, 0)
+            if (before != null && before.length == 2 && before[1] == ' ' && before[0] !in " .,;:!?¿¡") {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(". ", 1)
+                handled = true
+            }
+        }
+        if (!handled) ic.commitText(" ", 1)
+        lastSpace = if (handled) 0L else now
+        applyAutoCap()
+    }
+
+    private fun paste() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
+        if (text.isNullOrEmpty()) {
+            Toast.makeText(this, "El portapapeles está vacío", Toast.LENGTH_SHORT).show()
+        } else {
+            currentInputConnection?.commitText(text, 1)
+            applyAutoCap()
+        }
+    }
+
+    private fun openSettings() {
+        val i = Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(i)
+    }
+
+    private fun showPicker() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
+    }
+
+    private fun showEmojiPanel() {
+        keyboard?.visibility = View.GONE
+        emoji?.visibility = View.VISIBLE
+    }
+
+    private fun showKeyboardPanel() {
+        emoji?.visibility = View.GONE
+        keyboard?.visibility = View.VISIBLE
+    }
+
+    private fun enterLabelFor(info: EditorInfo): String? {
+        if ((info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) return null
+        return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
+            EditorInfo.IME_ACTION_GO -> "Ir"
+            EditorInfo.IME_ACTION_SEARCH -> "Buscar"
+            EditorInfo.IME_ACTION_SEND -> "Enviar"
+            EditorInfo.IME_ACTION_NEXT -> "Sig."
+            EditorInfo.IME_ACTION_DONE -> "Listo"
+            else -> null
+        }
+    }
+}
