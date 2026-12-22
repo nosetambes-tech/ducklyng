@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
@@ -51,7 +52,7 @@ class KeyboardView(context: Context) : View(context) {
     private var rows: List<List<Key>> = rowsFor(Page.LETTERS)
     private val stripKeys = Layouts.stripKeys()
     private var palette = Palette.of(context)
-    private val duck: Drawable? = context.getDrawable(R.drawable.ic_robot_duck)
+    private val duck: Drawable? = context.getDrawable(R.drawable.ic_duck_logo)?.mutate()
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
@@ -65,6 +66,8 @@ class KeyboardView(context: Context) : View(context) {
     }
     private val iconFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rect = RectF()
+    private val regularFace: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val mediumFace: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     private val shiftPath = Path().apply {
         moveTo(0f, -1f); lineTo(1f, 0f); lineTo(0.5f, 0f); lineTo(0.5f, 0.9f)
@@ -194,10 +197,12 @@ class KeyboardView(context: Context) : View(context) {
         canvas.drawColor(p.bg)
 
         duck?.let {
-            val s = dp(30f).toInt()
-            val l = dp(10f).toInt()
-            val t = ((stripH - s) / 2).toInt()
-            it.setBounds(l, t, l + s, t + s)
+            val sz = dp(36f).toInt()
+            val l = dp(12f).toInt()
+            val t = ((stripH - sz) / 2).toInt()
+            it.setBounds(l, t, l + sz, t + sz)
+            it.setTint(p.text)
+            it.alpha = 235
             it.draw(canvas)
         }
         for (k in stripKeys) drawKey(canvas, k)
@@ -223,20 +228,44 @@ class KeyboardView(context: Context) : View(context) {
         val p = palette
         val pressed = isPressed(k)
         val shiftActive = k.code == Codes.SHIFT && shiftState != ShiftState.OFF
+        val dy = if (pressed && k.style != Style.CHIP) dp(1.2f) else 0f
+        val radius = dp(10f)
+
+        if (k.style == Style.CHIP) {
+            // botones de la franja: sin fondo, solo un círculo suave al pulsarlos
+            if (pressed) {
+                keyPaint.color = p.pressed
+                c.drawCircle(k.x + k.w / 2, k.y + k.h / 2, minOf(k.w, k.h) / 2, keyPaint)
+            }
+            val ix = k.x + k.w / 2
+            val iy = k.y + k.h / 2
+            when (k.code) {
+                Codes.EMOJI -> drawSmileIcon(c, ix, iy, p.text)
+                Codes.PASTE -> drawClipboardIcon(c, ix, iy, p.text)
+                else -> drawSlidersIcon(c, ix, iy, p.text, p.accent)
+            }
+            return
+        }
+
+        // sombra suave debajo de la tecla (desaparece al pulsar para dar sensación de hundirse)
+        if (!pressed) {
+            rect.set(k.x, k.y + dp(1.6f), k.x + k.w, k.y + k.h + dp(1.6f))
+            keyPaint.color = p.shadow
+            c.drawRoundRect(rect, radius, radius, keyPaint)
+        }
+
         keyPaint.color = when {
             pressed -> p.pressed
             shiftActive -> if (shiftState == ShiftState.LOCKED) p.accent else p.pressed
             k.style == Style.ACCENT -> p.accent
             k.style == Style.FUNCTION -> p.fnKey
-            k.style == Style.CHIP -> p.chip
             else -> p.key
         }
-        rect.set(k.x, k.y, k.x + k.w, k.y + k.h)
-        val radius = dp(8f)
+        rect.set(k.x, k.y + dy, k.x + k.w, k.y + k.h + dy)
         c.drawRoundRect(rect, radius, radius, keyPaint)
 
         val cx = k.x + k.w / 2
-        val cy = k.y + k.h / 2
+        val cy = k.y + k.h / 2 + dy
         val onAccent = (k.style == Style.ACCENT && !pressed) ||
             (shiftActive && shiftState == ShiftState.LOCKED)
         val fg = if (onAccent) p.onAccent else p.text
@@ -252,18 +281,17 @@ class KeyboardView(context: Context) : View(context) {
                     drawText(c, label, cx, cy, sp(15f), fg, bold = true)
                 }
             }
-            Codes.SPACE -> drawText(c, "Ducklyng", cx, cy, sp(12f), p.hint)
-            Codes.EMOJI, Codes.PASTE, Codes.SETTINGS -> drawText(c, k.label, cx, cy, sp(20f), fg)
-            Codes.SYMBOLS, Codes.LETTERS, Codes.SYMBOLS2 -> drawText(c, k.label, cx, cy, sp(15f), fg, bold = true)
+            Codes.SPACE -> drawText(c, "D U C K L Y N G", cx, cy, sp(10f), p.hint)
+            Codes.SYMBOLS, Codes.LETTERS, Codes.SYMBOLS2 -> drawText(c, k.label, cx, cy, sp(14f), fg, bold = true)
             else -> {
                 drawText(c, displayLabel(k), cx, cy, sp(22f), fg)
                 val hint = k.hint
                 if (hint != null) {
+                    textPaint.typeface = regularFace
                     textPaint.textAlign = Paint.Align.RIGHT
-                    textPaint.textSize = sp(10f)
+                    textPaint.textSize = sp(9f)
                     textPaint.color = p.hint
-                    textPaint.isFakeBoldText = false
-                    c.drawText(hint, k.x + k.w - dp(5f), k.y + dp(13f), textPaint)
+                    c.drawText(hint, k.x + k.w - dp(6f), k.y + dp(13f) + dy, textPaint)
                     textPaint.textAlign = Paint.Align.CENTER
                 }
             }
@@ -273,13 +301,12 @@ class KeyboardView(context: Context) : View(context) {
     private fun drawText(
         c: Canvas, text: String, cx: Float, cy: Float, size: Float, color: Int, bold: Boolean = false,
     ) {
+        textPaint.typeface = if (bold) mediumFace else regularFace
         textPaint.textSize = size
         textPaint.color = color
-        textPaint.isFakeBoldText = bold
         textPaint.textAlign = Paint.Align.CENTER
         val fm = textPaint.fontMetrics
         c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, textPaint)
-        textPaint.isFakeBoldText = false
     }
 
     private fun drawShiftIcon(c: Canvas, cx: Float, cy: Float, color: Int, filled: Boolean) {
@@ -322,15 +349,55 @@ class KeyboardView(context: Context) : View(context) {
         c.restore()
     }
 
+    // Íconos de línea para la franja superior (en lugar de emojis de colores).
+
+    private fun drawSmileIcon(c: Canvas, cx: Float, cy: Float, color: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(1.7f)
+        c.drawCircle(cx, cy, dp(9f), iconStroke)
+        iconFill.color = color
+        c.drawCircle(cx - dp(3.2f), cy - dp(2.6f), dp(1.2f), iconFill)
+        c.drawCircle(cx + dp(3.2f), cy - dp(2.6f), dp(1.2f), iconFill)
+        rect.set(cx - dp(4.8f), cy - dp(3.2f), cx + dp(4.8f), cy + dp(5.2f))
+        c.drawArc(rect, 25f, 130f, false, iconStroke)
+    }
+
+    private fun drawClipboardIcon(c: Canvas, cx: Float, cy: Float, color: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(1.7f)
+        rect.set(cx - dp(6.5f), cy - dp(7f), cx + dp(6.5f), cy + dp(9f))
+        c.drawRoundRect(rect, dp(2.5f), dp(2.5f), iconStroke)
+        rect.set(cx - dp(3.5f), cy - dp(9.5f), cx + dp(3.5f), cy - dp(5f))
+        c.drawRoundRect(rect, dp(1.8f), dp(1.8f), iconStroke)
+        c.drawLine(cx - dp(3.2f), cy - dp(0.5f), cx + dp(3.2f), cy - dp(0.5f), iconStroke)
+        c.drawLine(cx - dp(3.2f), cy + dp(3.5f), cx + dp(3.2f), cy + dp(3.5f), iconStroke)
+    }
+
+    private fun drawSlidersIcon(c: Canvas, cx: Float, cy: Float, color: Int, knob: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(1.7f)
+        val ys = floatArrayOf(-6f, 0f, 6f)
+        val ks = floatArrayOf(3f, -3f, 4f)
+        for (i in ys.indices) {
+            val y = cy + dp(ys[i])
+            c.drawLine(cx - dp(8f), y, cx + dp(8f), y, iconStroke)
+            iconFill.color = knob
+            c.drawCircle(cx + dp(ks[i]), y, dp(2.7f), iconFill)
+        }
+    }
+
     private fun drawPreview(c: Canvas, k: Key) {
         val p = palette
         val w = maxOf(k.w * 1.3f, dp(52f))
         val h = dp(46f)
         val left = (k.x + k.w / 2 - w / 2).coerceIn(dp(2f), maxOf(dp(2f), width - w - dp(2f)))
         val top = maxOf(0f, k.y - h - dp(4f))
+        rect.set(left, top + dp(1.6f), left + w, top + h + dp(1.6f))
+        keyPaint.color = p.shadow
+        c.drawRoundRect(rect, dp(12f), dp(12f), keyPaint)
         rect.set(left, top, left + w, top + h)
         keyPaint.color = p.popup
-        c.drawRoundRect(rect, dp(10f), dp(10f), keyPaint)
+        c.drawRoundRect(rect, dp(12f), dp(12f), keyPaint)
         drawText(c, displayLabel(k), rect.centerX(), rect.centerY(), sp(28f), p.text)
     }
 
@@ -339,16 +406,19 @@ class KeyboardView(context: Context) : View(context) {
         val p = palette
         val total = alts.size * altCellW
         val top = maxOf(0f, k.y - altCellH - dp(6f))
+        rect.set(st.altLeft, top + dp(1.6f), st.altLeft + total, top + altCellH + dp(1.6f))
+        keyPaint.color = p.shadow
+        c.drawRoundRect(rect, dp(12f), dp(12f), keyPaint)
         rect.set(st.altLeft, top, st.altLeft + total, top + altCellH)
         keyPaint.color = p.popup
-        c.drawRoundRect(rect, dp(10f), dp(10f), keyPaint)
+        c.drawRoundRect(rect, dp(12f), dp(12f), keyPaint)
         for ((i, a) in alts.withIndex()) {
             val l = st.altLeft + i * altCellW
             val selected = i == st.altIndex
             if (selected) {
-                rect.set(l + dp(2f), top + dp(2f), l + altCellW - dp(2f), top + altCellH - dp(2f))
+                rect.set(l + dp(3f), top + dp(3f), l + altCellW - dp(3f), top + altCellH - dp(3f))
                 keyPaint.color = p.accent
-                c.drawRoundRect(rect, dp(8f), dp(8f), keyPaint)
+                c.drawRoundRect(rect, dp(9f), dp(9f), keyPaint)
             }
             val label = if (shiftState != ShiftState.OFF) a.uppercase() else a
             drawText(c, label, l + altCellW / 2, top + altCellH / 2, sp(22f), if (selected) p.onAccent else p.text)
@@ -402,6 +472,15 @@ class KeyboardView(context: Context) : View(context) {
         when {
             key.alts.isNotEmpty() -> {
                 val r = Runnable { openPopup(st, key) }
+                st.longPress = r
+                uiHandler.postDelayed(r, longPressMs)
+            }
+            key.code == Codes.PASTE -> {
+                val r = Runnable {
+                    st.consumed = true
+                    listener?.onCode(Codes.CLIPBOARD)
+                    invalidate()
+                }
                 st.longPress = r
                 uiHandler.postDelayed(r, longPressMs)
             }

@@ -9,6 +9,7 @@ object Prefs {
     const val AUTO_CAP = "auto_cap"
     const val PREVIEW = "preview"
     const val DOUBLE_SPACE = "double_space"
+    const val CLIP_HISTORY = "clip_history"
     private const val HEIGHT = "height"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)

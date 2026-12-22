@@ -3,10 +3,14 @@ package com.ducklyng.keyboard
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +25,7 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -30,15 +35,22 @@ class SettingsActivity : Activity() {
     private lateinit var enableStatus: TextView
     private lateinit var selectStatus: TextView
     private val dark by lazy { Palette.isDark(this) }
+    private val pal by lazy { Palette.of(this) }
+
+    private val cardColor get() = if (dark) 0xFF171920.toInt() else 0xFFFAF7F0.toInt()
+    private val cardBorder get() = if (dark) 0xFF262935.toInt() else 0xFFE2DCCD.toInt()
+    private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(pal.bg))
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(32))
+            setPadding(dp(20), dp(28), dp(20), dp(36))
         }
         val scroll = ScrollView(this).apply {
+            setBackgroundColor(pal.bg)
             isFillViewport = true
             addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -49,27 +61,29 @@ class SettingsActivity : Activity() {
         }
         setContentView(scroll)
 
-        // cabecera
+        // cabecera con el pato
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val badge = ImageView(this).apply {
-            setImageResource(R.drawable.ic_robot_duck)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setImageResource(R.drawable.ic_duck_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xFF14161D.toInt())
+                setColor(0xFF0E0F13.toInt())
             }
         }
-        header.addView(badge, LinearLayout.LayoutParams(dp(72), dp(72)))
+        header.addView(badge, LinearLayout.LayoutParams(dp(88), dp(88)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(TextView(this).apply {
-            text = "Ducklyng Teclado"
-            textSize = 24f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            text = "Ducklyng"
+            textSize = 28f
+            typeface = medium
+            setTextColor(pal.text)
         })
         titles.addView(TextView(this).apply {
             text = "Teclado en español, rápido y sin internet"
             textSize = 14f
-            alpha = 0.7f
+            setTextColor(pal.hint)
         })
         header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginStart = dp(16)
@@ -78,9 +92,9 @@ class SettingsActivity : Activity() {
 
         // paso 1
         val step1 = card(col)
-        step1.addView(title("1. Activar el teclado"))
+        step1.addView(title("1  ·  Activar el teclado"))
         step1.addView(body("En la lista que se abre, enciende «Ducklyng»."))
-        step1.addView(button("Abrir ajustes de teclados") {
+        step1.addView(primaryButton("Abrir ajustes de teclados") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         })
         enableStatus = status()
@@ -88,9 +102,9 @@ class SettingsActivity : Activity() {
 
         // paso 2
         val step2 = card(col)
-        step2.addView(title("2. Usarlo como teclado actual"))
+        step2.addView(title("2  ·  Usarlo como teclado actual"))
         step2.addView(body("Elige «Ducklyng» en el selector. Después, toca cualquier campo de texto para escribir."))
-        step2.addView(button("Elegir teclado") {
+        step2.addView(primaryButton("Elegir teclado") {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
         selectStatus = status()
@@ -103,10 +117,21 @@ class SettingsActivity : Activity() {
             hint = "Escribe un mensaje…"
             minLines = 3
             gravity = Gravity.TOP
+            textSize = 16f
+            setTextColor(pal.text)
+            setHintTextColor(pal.hint)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(pal.key)
+                setStroke(dp(1), cardBorder)
+            }
             imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8)
         })
 
         // ajustes
@@ -116,14 +141,17 @@ class SettingsActivity : Activity() {
         opts.addView(toggle("Mayúscula automática", Prefs.AUTO_CAP))
         opts.addView(toggle("Vista previa de la tecla", Prefs.PREVIEW))
         opts.addView(toggle("Doble espacio escribe punto", Prefs.DOUBLE_SPACE))
-        opts.addView(body("Altura del teclado").apply { setPadding(0, dp(12), 0, dp(4)) })
+        opts.addView(body("Altura del teclado").apply { setPadding(0, dp(14), 0, dp(2)) })
         val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val labels = listOf("Baja", "Normal", "Alta")
         val ids = labels.map { View.generateViewId() }
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         labels.forEachIndexed { i, l ->
             group.addView(RadioButton(this).apply {
                 id = ids[i]
                 text = l
+                setTextColor(pal.text)
+                buttonTintList = ColorStateList(states, intArrayOf(pal.accent, pal.hint))
             }, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         group.check(ids[Prefs.heightLevel(this)])
@@ -133,12 +161,23 @@ class SettingsActivity : Activity() {
         }
         opts.addView(group)
 
+        // portapapeles
+        val clip = card(col)
+        clip.addView(title("Portapapeles"))
+        clip.addView(body("Mantén pulsado el botón de pegar (📋) en el teclado para ver lo que copiaste y volver a usarlo."))
+        clip.addView(toggle("Guardar historial de lo copiado", Prefs.CLIP_HISTORY))
+        clip.addView(secondaryButton("Borrar historial") {
+            ClipHistory.clear(this)
+            Toast.makeText(this, "Historial borrado", Toast.LENGTH_SHORT).show()
+        })
+
         // privacidad
         val priv = card(col)
         priv.addView(title("Privacidad"))
         priv.addView(body(
-            "Esta app no tiene permiso de internet. Lo que escribes nunca sale de tu teléfono " +
-                "y el teclado no guarda historial de lo que tecleas."
+            "Esta app no tiene permiso de internet: nada de lo que escribes sale de tu teléfono y el teclado " +
+                "no guarda lo que tecleas. Solo el historial del portapapeles se guarda aquí, " +
+                "y puedes apagarlo o borrarlo cuando quieras."
         ))
     }
 
@@ -159,10 +198,11 @@ class SettingsActivity : Activity() {
     private fun card(parent: LinearLayout): LinearLayout {
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(if (dark) 0xFF1E2029.toInt() else 0xFFF3ECDD.toInt())
+                cornerRadius = dp(22).toFloat()
+                setColor(cardColor)
+                setStroke(dp(1), cardBorder)
             }
         }
         parent.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -174,42 +214,83 @@ class SettingsActivity : Activity() {
     private fun title(t: String) = TextView(this).apply {
         text = t
         textSize = 17f
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        typeface = medium
+        setTextColor(pal.text)
         setPadding(0, 0, 0, dp(4))
     }
 
     private fun body(t: String) = TextView(this).apply {
         text = t
         textSize = 14f
-        alpha = 0.85f
+        setTextColor(pal.text)
+        alpha = 0.72f
     }
 
     private fun status() = TextView(this).apply {
         textSize = 14f
-        setPadding(0, dp(10), 0, 0)
+        typeface = medium
+        setPadding(0, dp(12), 0, 0)
     }
 
     private fun setStatus(v: TextView, ok: Boolean, yes: String, no: String) {
-        v.text = if (ok) "✓ $yes" else "• $no"
+        v.text = if (ok) "✓  $yes" else "•  $no"
         v.setTextColor(
-            if (ok) (if (dark) 0xFF8FD694.toInt() else 0xFF2E7D32.toInt()) else (if (dark) 0xFFFFC83D.toInt() else 0xFF8A5A00.toInt())
+            if (ok) (if (dark) 0xFF8FD694.toInt() else 0xFF2E7D32.toInt()) else pal.accent
         )
     }
 
-    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
+    private fun primaryButton(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
+        textSize = 15f
+        typeface = medium
+        setTextColor(pal.onAccent)
+        stateListAnimator = null
+        background = RippleDrawable(
+            ColorStateList.valueOf(0x33000000),
+            GradientDrawable().apply {
+                cornerRadius = dp(26).toFloat()
+                setColor(pal.accent)
+            },
+            null,
+        )
         setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(10)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply {
+            topMargin = dp(14)
+        }
+    }
+
+    private fun secondaryButton(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 15f
+        typeface = medium
+        setTextColor(pal.text)
+        stateListAnimator = null
+        background = RippleDrawable(
+            ColorStateList.valueOf(0x22888888),
+            GradientDrawable().apply {
+                cornerRadius = dp(26).toFloat()
+                setColor(0x00000000)
+                setStroke(dp(1), pal.hint)
+            },
+            null,
+        )
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(12)
         }
     }
 
     private fun toggle(label: String, key: String) = Switch(this).apply {
         text = label
         textSize = 15f
+        setTextColor(pal.text)
         isChecked = Prefs.get(this@SettingsActivity, key)
-        setPadding(0, dp(8), 0, dp(8))
+        setPadding(0, dp(10), 0, dp(10))
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(pal.accent, pal.hint))
+        trackTintList = ColorStateList(states, intArrayOf((pal.accent and 0x00FFFFFF) or 0x66000000, pal.chip))
         setOnCheckedChangeListener { _, checked -> Prefs.set(this@SettingsActivity, key, checked) }
     }
 }

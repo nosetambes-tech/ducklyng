@@ -1,5 +1,6 @@
 package com.ducklyng.keyboard
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -21,17 +22,33 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
 
     private var keyboard: KeyboardView? = null
     private var emoji: EmojiPanel? = null
+    private var clipPanel: ClipboardPanel? = null
+    private var clipboard: ClipboardManager? = null
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip() }
 
     private var shift = ShiftState.OFF
     private var page = Page.LETTERS
     private var lastShiftTap = 0L
     private var lastSpace = 0L
     private var builtHeightLevel = -1
+    private var builtDark = false
+
+    override fun onCreate() {
+        super.onCreate()
+        clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.addPrimaryClipChangedListener(clipListener)
+    }
+
+    override fun onDestroy() {
+        clipboard?.removePrimaryClipChangedListener(clipListener)
+        super.onDestroy()
+    }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onCreateInputView(): View {
         builtHeightLevel = Prefs.heightLevel(this)
+        builtDark = Palette.isDark(this)
         val heightPx = Dims.totalPx(this)
         val root = FrameLayout(this)
         root.setBackgroundColor(Palette.of(this).bg)
@@ -56,17 +73,33 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             override fun onDelete() = deleteOne()
         })
 
+        val cp = ClipboardPanel(this, object : ClipboardPanel.Callbacks {
+            override fun onPick(text: String) {
+                currentInputConnection?.commitText(text, 1)
+                showKeyboardPanel()
+                applyAutoCap()
+            }
+
+            override fun onBack() = showKeyboardPanel()
+        })
+
         root.addView(kv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
         root.addView(ep, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
+        root.addView(cp, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
         ep.visibility = View.GONE
+        cp.visibility = View.GONE
         keyboard = kv
         emoji = ep
+        clipPanel = cp
         return root
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (builtHeightLevel != Prefs.heightLevel(this)) setInputView(onCreateInputView())
+        if (builtHeightLevel != Prefs.heightLevel(this) || builtDark != Palette.isDark(this)) {
+            setInputView(onCreateInputView())
+        }
+        captureClip()
         val kv = keyboard ?: return
         kv.refreshTheme()
         kv.previewEnabled = Prefs.get(this, Prefs.PREVIEW)
@@ -110,6 +143,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             Codes.ENTER -> pressEnter()
             Codes.SPACE -> pressSpace()
             Codes.EMOJI -> showEmojiPanel()
+            Codes.CLIPBOARD -> showClipPanel()
             Codes.PASTE -> paste()
             Codes.SETTINGS -> openSettings()
             Codes.PICKER -> showPicker()
@@ -215,12 +249,38 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
 
     private fun showEmojiPanel() {
         keyboard?.visibility = View.GONE
+        clipPanel?.visibility = View.GONE
         emoji?.visibility = View.VISIBLE
+    }
+
+    private fun showClipPanel() {
+        captureClip()
+        clipPanel?.refresh()
+        keyboard?.visibility = View.GONE
+        emoji?.visibility = View.GONE
+        clipPanel?.visibility = View.VISIBLE
     }
 
     private fun showKeyboardPanel() {
         emoji?.visibility = View.GONE
+        clipPanel?.visibility = View.GONE
         keyboard?.visibility = View.VISIBLE
+    }
+
+    /** Guarda en el historial lo último que se copió (si el historial está activo y no es contenido sensible). */
+    private fun captureClip() {
+        if (!Prefs.get(this, Prefs.CLIP_HISTORY)) return
+        val cm = clipboard ?: return
+        val clip: ClipData? = try {
+            cm.primaryClip
+        } catch (e: SecurityException) {
+            null
+        }
+        if (clip == null || clip.itemCount == 0) return
+        val sensitive = clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        if (sensitive) return
+        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+        ClipHistory.add(this, text)
     }
 
     private fun enterLabelFor(info: EditorInfo): String? {

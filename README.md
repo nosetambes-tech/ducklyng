@@ -1,4 +1,4 @@
-# 🤖🦆 Ducklyng Teclado
+# 🎩🦆 Ducklyng Teclado
 
 Un teclado para Android en español, rápido, bonito y **sin internet**: la app ni siquiera tiene permiso de red, así que lo que
 escribes nunca sale de tu teléfono ni se guarda en ningún historial.
@@ -10,11 +10,11 @@ escribes nunca sale de tu teléfono ni se guarda en ningún historial.
 - Números rápidos: mantén una letra de la fila superior para escribir su dígito (`q` → 1, `w` → 2...).
 - Mayúscula: un toque = una letra, doble toque = bloqueo; mayúscula automática al empezar frase.
 - Páginas de **números y símbolos**, y panel de **emojis** por categorías.
-- Botón de **pegar** del portapapeles y atajo a los ajustes en la franja superior.
+- Franja superior con emojis, **pegar** y ajustes. **Mantén pulsado pegar** para abrir el historial de lo que copiaste (se guarda solo en el teléfono, lo que copias mientras el teclado está activo; se puede apagar o borrar).
 - Borrado que se repite al mantener, doble espacio = punto, vibración y vista previa de tecla (todo se puede apagar).
-- Mantén pulsada la barra espaciadora para cambiar de teclado.
+- Fila inferior con coma, espacio, punto y `?` (mantén `?` para `¿`). Mantén pulsada la barra espaciadora para cambiar de teclado.
 - Altura ajustable (baja, normal, alta). Se adapta a campos de número/teléfono y a botones de acción (Buscar, Enviar, Ir...).
-- Logo: un pato robótico.
+- Logo: el pato elegante con sombrero y monóculo.
 
 ## Conseguir el APK
 
@@ -41,6 +41,7 @@ app/src/main/java/com/ducklyng/keyboard/
   KeyboardView.kt      Teclado dibujado con Canvas (toques, acentos, vista previa)
   Layouts.kt           Distribuciones: letras, símbolos, símbolos 2
   EmojiPanel.kt, EmojiData.kt   Panel de emojis
+  ClipboardPanel.kt, ClipHistory.kt   Historial del portapapeles
   SettingsActivity.kt  Pantalla de activación y ajustes
   Prefs.kt, Palette.kt Preferencias, colores y medidas
 .github/workflows/build-apk.yml   Compila el APK en GitHub Actions

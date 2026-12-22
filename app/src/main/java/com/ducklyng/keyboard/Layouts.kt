@@ -12,6 +12,7 @@ object Codes {
     const val PASTE = -8
     const val SETTINGS = -9
     const val PICKER = -10
+    const val CLIPBOARD = -11
 }
 
 enum class Style { NORMAL, FUNCTION, ACCENT, CHIP }
@@ -70,9 +71,9 @@ object Layouts {
     private fun bottomRow(first: Key): List<Key> = listOf(
         first,
         sym(","),
-        Key("😀", Codes.EMOJI, 1f, Style.FUNCTION),
-        Key("", Codes.SPACE, 4f),
+        Key("", Codes.SPACE, 4.1f),
         sym("."),
+        sym("?"),
         Key("↵", Codes.ENTER, 1.6f, Style.ACCENT),
     )
 
