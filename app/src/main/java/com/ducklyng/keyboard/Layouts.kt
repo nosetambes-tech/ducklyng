@@ -19,6 +19,9 @@ object Codes {
     const val COPY = -15
     const val CURSOR_LEFT = -16
     const val CURSOR_RIGHT = -17
+    const val CURSOR_UP = -18
+    const val CURSOR_DOWN = -19
+    const val CUT = -20
 }
 
 enum class Style { NORMAL, FUNCTION, ACCENT, CHIP }

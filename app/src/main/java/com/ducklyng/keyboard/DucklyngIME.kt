@@ -81,6 +81,8 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             }
 
             override fun onBack() = showKeyboardPanel()
+
+            override fun onAction(code: Int) = onCode(code)
         })
 
         root.addView(kv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, heightPx))
@@ -153,6 +155,9 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             Codes.COPY -> copySelection()
             Codes.CURSOR_LEFT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
             Codes.CURSOR_RIGHT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
+            Codes.CURSOR_UP -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP)
+            Codes.CURSOR_DOWN -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN)
+            Codes.CUT -> cutSelection()
         }
     }
 
@@ -178,7 +183,23 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             return
         }
         clipboard?.setPrimaryClip(ClipData.newPlainText("Ducklyng", sel))
+        captureClip()
+        clipPanel?.takeIf { it.visibility == View.VISIBLE }?.refresh()
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cutSelection() {
+        val ic = currentInputConnection ?: return
+        val sel = ic.getSelectedText(0)
+        if (sel.isNullOrEmpty()) {
+            Toast.makeText(this, "Selecciona texto para cortarlo", Toast.LENGTH_SHORT).show()
+            return
+        }
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Ducklyng", sel))
+        captureClip()
+        ic.commitText("", 1)
+        clipPanel?.takeIf { it.visibility == View.VISIBLE }?.refresh()
+        applyAutoCap()
     }
 
     private fun toggleShift() {
