@@ -164,7 +164,7 @@ class SettingsActivity : Activity() {
         // portapapeles
         val clip = card(col)
         clip.addView(title("Portapapeles"))
-        clip.addView(body("Mantén pulsado el botón de pegar (📋) en el teclado para ver lo que copiaste y volver a usarlo."))
+        clip.addView(body("Toca el botón de portapapeles de la barra superior (o mantén pulsado el de pegar) para ver lo que copiaste y volver a usarlo."))
         clip.addView(toggle("Guardar historial de lo copiado", Prefs.CLIP_HISTORY))
         clip.addView(secondaryButton("Borrar historial") {
             ClipHistory.clear(this)

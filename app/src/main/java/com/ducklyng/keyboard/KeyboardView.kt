@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -56,6 +57,12 @@ class KeyboardView(context: Context) : View(context) {
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
+    // franja superior desplazable cuando los botones no caben
+    private var stripScroll = 0f
+    private var stripMaxScroll = 0f
+    private var chipAreaLeft = 0f
 
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -85,6 +92,11 @@ class KeyboardView(context: Context) : View(context) {
         moveTo(-0.3f, -0.4f); lineTo(-0.9f, 0.2f); lineTo(-0.3f, 0.8f)
     }
 
+    private val undoPath = Path().apply {
+        moveTo(0.85f, 0.7f); cubicTo(0.85f, -0.2f, 0.4f, -0.55f, -0.45f, -0.55f)
+        moveTo(-0.15f, -1.05f); lineTo(-0.8f, -0.55f); lineTo(-0.15f, -0.05f)
+    }
+
     private class PointerState(var key: Key?) {
         var longPress: Runnable? = null
         var repeat: Runnable? = null
@@ -92,6 +104,10 @@ class KeyboardView(context: Context) : View(context) {
         var altIndex = 0
         var altLeft = 0f
         var consumed = false
+        var fromStrip = false
+        var scrolling = false
+        var downX = 0f
+        var startScroll = 0f
     }
 
     private val pointers = SparseArray<PointerState>()
@@ -163,24 +179,28 @@ class KeyboardView(context: Context) : View(context) {
                 x += kw
             }
         }
-        val chipW = dp(44f)
+        val n = stripKeys.size
+        chipAreaLeft = dp(12f + 36f + 6f)
+        val areaW = width - chipAreaLeft - dp(6f)
+        val chipW = (areaW / n).coerceIn(dp(34f), dp(46f))
         val chipH = dp(36f)
-        var cx = width - dp(8f)
-        for (k in stripKeys.asReversed()) {
+        val content = chipW * n
+        stripMaxScroll = maxOf(0f, content - areaW)
+        stripScroll = stripScroll.coerceIn(0f, stripMaxScroll)
+        val startX = if (stripMaxScroll > 0f) chipAreaLeft else width - dp(6f) - content
+        for ((i, k) in stripKeys.withIndex()) {
             k.w = chipW
             k.h = chipH
-            k.x = cx - chipW
+            k.x = startX + i * chipW
             k.y = (stripH - chipH) / 2
-            cx -= chipW + dp(6f)
         }
     }
 
     private fun keyAt(x: Float, y: Float): Key? {
         if (y < stripH) {
-            val m = dp(5f)
-            return stripKeys.firstOrNull {
-                x >= it.x - m && x <= it.x + it.w + m && y >= it.y - m && y <= it.y + it.h + m
-            }
+            if (x < chipAreaLeft) return null
+            val xs = x + stripScroll
+            return stripKeys.firstOrNull { xs >= it.x && xs < it.x + it.w }
         }
         if (rows.isEmpty()) return null
         val r = ((y - stripH) / rowH).toInt().coerceIn(0, rows.size - 1)
@@ -205,7 +225,11 @@ class KeyboardView(context: Context) : View(context) {
             it.alpha = 235
             it.draw(canvas)
         }
+        canvas.save()
+        canvas.clipRect(chipAreaLeft, 0f, width.toFloat(), stripH)
+        canvas.translate(-stripScroll, 0f)
         for (k in stripKeys) drawKey(canvas, k)
+        canvas.restore()
         for (row in rows) for (k in row) drawKey(canvas, k)
 
         for (i in 0 until pointers.size()) {
@@ -239,9 +263,17 @@ class KeyboardView(context: Context) : View(context) {
             }
             val ix = k.x + k.w / 2
             val iy = k.y + k.h / 2
+            val chipBg = if (pressed) p.pressed else p.bg
             when (k.code) {
                 Codes.EMOJI -> drawSmileIcon(c, ix, iy, p.text)
-                Codes.PASTE -> drawClipboardIcon(c, ix, iy, p.text)
+                Codes.CLIPBOARD -> drawClipboardIcon(c, ix, iy, p.text, false)
+                Codes.PASTE -> drawClipboardIcon(c, ix, iy, p.text, true)
+                Codes.UNDO -> drawIcon(c, undoPath, null, ix, iy, p.text)
+                Codes.REDO -> drawIcon(c, undoPath, null, ix, iy, p.text, mirror = true)
+                Codes.SELECT_ALL -> drawSelectAllIcon(c, ix, iy, p.text)
+                Codes.COPY -> drawCopyIcon(c, ix, iy, p.text, chipBg)
+                Codes.CURSOR_LEFT -> drawChevron(c, ix, iy, p.text, -1)
+                Codes.CURSOR_RIGHT -> drawChevron(c, ix, iy, p.text, 1)
                 else -> drawSlidersIcon(c, ix, iy, p.text, p.accent)
             }
             return
@@ -332,11 +364,12 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun drawIcon(
         c: Canvas, main: Path, extra: Path?, cx: Float, cy: Float, color: Int, fillMain: Boolean = false,
+        mirror: Boolean = false,
     ) {
         val s = dp(9f)
         c.save()
         c.translate(cx, cy)
-        c.scale(s, s)
+        c.scale(if (mirror) -s else s, s)
         iconStroke.color = color
         iconStroke.strokeWidth = dp(1.8f) / s
         if (fillMain) {
@@ -362,15 +395,52 @@ class KeyboardView(context: Context) : View(context) {
         c.drawArc(rect, 25f, 130f, false, iconStroke)
     }
 
-    private fun drawClipboardIcon(c: Canvas, cx: Float, cy: Float, color: Int) {
+    /** Portapapeles. Con [arrow] muestra una flecha hacia abajo (pegar); sin ella, renglones (historial). */
+    private fun drawClipboardIcon(c: Canvas, cx: Float, cy: Float, color: Int, arrow: Boolean) {
         iconStroke.color = color
         iconStroke.strokeWidth = dp(1.7f)
         rect.set(cx - dp(6.5f), cy - dp(7f), cx + dp(6.5f), cy + dp(9f))
         c.drawRoundRect(rect, dp(2.5f), dp(2.5f), iconStroke)
         rect.set(cx - dp(3.5f), cy - dp(9.5f), cx + dp(3.5f), cy - dp(5f))
         c.drawRoundRect(rect, dp(1.8f), dp(1.8f), iconStroke)
-        c.drawLine(cx - dp(3.2f), cy - dp(0.5f), cx + dp(3.2f), cy - dp(0.5f), iconStroke)
-        c.drawLine(cx - dp(3.2f), cy + dp(3.5f), cx + dp(3.2f), cy + dp(3.5f), iconStroke)
+        if (arrow) {
+            c.drawLine(cx, cy - dp(1f), cx, cy + dp(5.5f), iconStroke)
+            c.drawLine(cx - dp(3f), cy + dp(2.7f), cx, cy + dp(5.7f), iconStroke)
+            c.drawLine(cx + dp(3f), cy + dp(2.7f), cx, cy + dp(5.7f), iconStroke)
+        } else {
+            c.drawLine(cx - dp(3.2f), cy - dp(0.5f), cx + dp(3.2f), cy - dp(0.5f), iconStroke)
+            c.drawLine(cx - dp(3.2f), cy + dp(3.5f), cx + dp(3.2f), cy + dp(3.5f), iconStroke)
+        }
+    }
+
+    private fun drawSelectAllIcon(c: Canvas, cx: Float, cy: Float, color: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(1.7f)
+        iconStroke.strokeCap = Paint.Cap.BUTT
+        iconStroke.pathEffect = DashPathEffect(floatArrayOf(dp(2.6f), dp(2.4f)), 0f)
+        rect.set(cx - dp(8f), cy - dp(8f), cx + dp(8f), cy + dp(8f))
+        c.drawRoundRect(rect, dp(3f), dp(3f), iconStroke)
+        iconStroke.pathEffect = null
+        iconStroke.strokeCap = Paint.Cap.ROUND
+    }
+
+    private fun drawCopyIcon(c: Canvas, cx: Float, cy: Float, color: Int, bg: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(1.7f)
+        rect.set(cx - dp(7.5f), cy - dp(8.5f), cx + dp(2f), cy + dp(3f))
+        c.drawRoundRect(rect, dp(2.2f), dp(2.2f), iconStroke)
+        rect.set(cx - dp(2.5f), cy - dp(3.5f), cx + dp(7.5f), cy + dp(8.5f))
+        keyPaint.color = bg
+        c.drawRoundRect(rect, dp(2.2f), dp(2.2f), keyPaint)
+        c.drawRoundRect(rect, dp(2.2f), dp(2.2f), iconStroke)
+    }
+
+    private fun drawChevron(c: Canvas, cx: Float, cy: Float, color: Int, dir: Int) {
+        iconStroke.color = color
+        iconStroke.strokeWidth = dp(2.1f)
+        val a = dp(3f) * dir
+        c.drawLine(cx + a, cy - dp(6.5f), cx - a, cy, iconStroke)
+        c.drawLine(cx - a, cy, cx + a, cy + dp(6.5f), iconStroke)
     }
 
     private fun drawSlidersIcon(c: Canvas, cx: Float, cy: Float, color: Int, knob: Int) {
@@ -431,7 +501,7 @@ class KeyboardView(context: Context) : View(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
-                press(e.getPointerId(i), keyAt(e.getX(i), e.getY(i)))
+                press(e.getPointerId(i), keyAt(e.getX(i), e.getY(i)), e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until e.pointerCount) move(e.getPointerId(i), e.getX(i), e.getY(i))
@@ -442,17 +512,40 @@ class KeyboardView(context: Context) : View(context) {
         return true
     }
 
-    private fun press(id: Int, key: Key?) {
+    private fun press(id: Int, key: Key?, x: Float, y: Float) {
         val st = PointerState(key)
+        st.fromStrip = y < stripH
+        st.downX = x
+        st.startScroll = stripScroll
         pointers.put(id, st)
         if (key != null) {
             if (vibrateEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            when (key.code) {
-                Codes.DELETE -> startDelete(st)
-                else -> scheduleLongPress(st, key)
-            }
+            beginKey(st, key)
         }
         invalidate()
+    }
+
+    private fun isCursor(code: Int) = code == Codes.CURSOR_LEFT || code == Codes.CURSOR_RIGHT
+
+    private fun beginKey(st: PointerState, key: Key) {
+        when {
+            key.code == Codes.DELETE -> startDelete(st)
+            isCursor(key.code) -> startCursorRepeat(st, key.code)
+            else -> scheduleLongPress(st, key)
+        }
+    }
+
+    /** Flechas del cursor: un toque mueve una posición; mantenidas, se repiten. */
+    private fun startCursorRepeat(st: PointerState, code: Int) {
+        val r = object : Runnable {
+            override fun run() {
+                st.consumed = true
+                listener?.onCode(code)
+                uiHandler.postDelayed(this, 55)
+            }
+        }
+        st.repeat = r
+        uiHandler.postDelayed(r, 350)
     }
 
     private fun startDelete(st: PointerState) {
@@ -513,12 +606,28 @@ class KeyboardView(context: Context) : View(context) {
             invalidate()
             return
         }
-        val nk = keyAt(x, y)
+        if (st.fromStrip) {
+            if (st.scrolling) {
+                stripScroll = (st.startScroll + st.downX - x).coerceIn(0f, stripMaxScroll)
+                invalidate()
+                return
+            }
+            if (stripMaxScroll > 0f && Math.abs(x - st.downX) > touchSlop) {
+                st.scrolling = true
+                stopTimers(st)
+                st.key = null
+                st.consumed = true
+                stripScroll = (st.startScroll + st.downX - x).coerceIn(0f, stripMaxScroll)
+                invalidate()
+                return
+            }
+        }
+        val nk = if (st.fromStrip && y >= stripH) null else keyAt(x, y)
         if (nk !== st.key) {
             stopTimers(st)
             st.key = nk
             st.consumed = nk?.code == Codes.DELETE
-            if (nk != null && nk.code != Codes.DELETE) scheduleLongPress(st, nk)
+            if (nk != null) beginKey(st, nk)
             invalidate()
         }
     }

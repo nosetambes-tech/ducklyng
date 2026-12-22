@@ -147,7 +147,38 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             Codes.PASTE -> paste()
             Codes.SETTINGS -> openSettings()
             Codes.PICKER -> showPicker()
+            Codes.UNDO -> editAction(android.R.id.undo, KeyEvent.KEYCODE_Z, false)
+            Codes.REDO -> editAction(android.R.id.redo, KeyEvent.KEYCODE_Z, true)
+            Codes.SELECT_ALL -> editAction(android.R.id.selectAll, KeyEvent.KEYCODE_A, false)
+            Codes.COPY -> copySelection()
+            Codes.CURSOR_LEFT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
+            Codes.CURSOR_RIGHT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
+    }
+
+    /** Deshacer / rehacer / seleccionar todo: primero la acción nativa del campo, si no, Ctrl+tecla. */
+    private fun editAction(menuId: Int, keyCode: Int, shiftKey: Boolean) {
+        val ic = currentInputConnection ?: return
+        if (!ic.performContextMenuAction(menuId)) sendCtrl(ic, keyCode, shiftKey)
+        lastSpace = 0L
+    }
+
+    private fun sendCtrl(ic: android.view.inputmethod.InputConnection, keyCode: Int, shiftKey: Boolean) {
+        val now = SystemClock.uptimeMillis()
+        var meta = KeyEvent.META_CTRL_ON
+        if (shiftKey) meta = meta or KeyEvent.META_SHIFT_ON
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, meta))
+    }
+
+    private fun copySelection() {
+        val sel = currentInputConnection?.getSelectedText(0)
+        if (sel.isNullOrEmpty()) {
+            Toast.makeText(this, "Selecciona texto para copiarlo", Toast.LENGTH_SHORT).show()
+            return
+        }
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Ducklyng", sel))
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleShift() {

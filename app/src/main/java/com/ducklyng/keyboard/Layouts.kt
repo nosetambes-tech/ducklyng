@@ -13,6 +13,12 @@ object Codes {
     const val SETTINGS = -9
     const val PICKER = -10
     const val CLIPBOARD = -11
+    const val UNDO = -12
+    const val REDO = -13
+    const val SELECT_ALL = -14
+    const val COPY = -15
+    const val CURSOR_LEFT = -16
+    const val CURSOR_RIGHT = -17
 }
 
 enum class Style { NORMAL, FUNCTION, ACCENT, CHIP }
@@ -109,8 +115,15 @@ object Layouts {
 
     /** Botones de la franja superior (de izquierda a derecha). */
     fun stripKeys(): List<Key> = listOf(
-        Key("😀", Codes.EMOJI, style = Style.CHIP),
-        Key("📋", Codes.PASTE, style = Style.CHIP),
-        Key("⚙\uFE0F", Codes.SETTINGS, style = Style.CHIP),
+        Key("", Codes.EMOJI, style = Style.CHIP),
+        Key("", Codes.CLIPBOARD, style = Style.CHIP),
+        Key("", Codes.UNDO, style = Style.CHIP),
+        Key("", Codes.REDO, style = Style.CHIP),
+        Key("", Codes.SELECT_ALL, style = Style.CHIP),
+        Key("", Codes.COPY, style = Style.CHIP),
+        Key("", Codes.PASTE, style = Style.CHIP),
+        Key("", Codes.CURSOR_LEFT, style = Style.CHIP),
+        Key("", Codes.CURSOR_RIGHT, style = Style.CHIP),
+        Key("", Codes.SETTINGS, style = Style.CHIP),
     )
 }
