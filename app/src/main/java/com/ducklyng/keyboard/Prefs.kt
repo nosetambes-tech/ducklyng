@@ -11,6 +11,8 @@ object Prefs {
     const val DOUBLE_SPACE = "double_space"
     const val CLIP_HISTORY = "clip_history"
     private const val HEIGHT = "height"
+    private const val THEME_MODE = "theme_mode"
+    private const val ACCENT = "accent"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -18,6 +20,20 @@ object Prefs {
 
     fun set(c: Context, key: String, value: Boolean) {
         sp(c).edit().putBoolean(key, value).apply()
+    }
+
+    /** 0 = automático (como el teléfono), 1 = oscuro, 2 = claro */
+    fun themeMode(c: Context): Int = sp(c).getInt(THEME_MODE, 0).coerceIn(0, 2)
+
+    fun setThemeMode(c: Context, mode: Int) {
+        sp(c).edit().putInt(THEME_MODE, mode.coerceIn(0, 2)).apply()
+    }
+
+    /** Índice en [Palette.ACCENTS]. */
+    fun accentIndex(c: Context): Int = sp(c).getInt(ACCENT, 0).coerceIn(0, Palette.ACCENTS.size - 1)
+
+    fun setAccentIndex(c: Context, i: Int) {
+        sp(c).edit().putInt(ACCENT, i.coerceIn(0, Palette.ACCENTS.size - 1)).apply()
     }
 
     /** 0 = bajo, 1 = normal, 2 = alto */

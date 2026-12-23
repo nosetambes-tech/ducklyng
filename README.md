@@ -9,6 +9,7 @@ escribes nunca sale de tu teléfono ni se guarda en ningún historial.
 - **Acentos con pulsación larga**: mantén `a`, `e`, `i`, `o`, `u`, `n`, `c`... para elegir á é í ó ú ü ñ ç; mantén `?` para `¿` y `!` para `¡`.
 - Números rápidos: mantén una letra de la fila superior para escribir su dígito (`q` → 1, `w` → 2...).
 - Mayúscula: un toque = una letra, doble toque = bloqueo; mayúscula automática al empezar frase.
+- **Apariencia** en los ajustes: modo automático/oscuro/claro y 8 colores de acento (dorado, azul, verde, menta, rosa, morado, rojo, naranja).
 - Páginas de **números y símbolos**, y panel de **emojis** por categorías.
 - Barra superior (se desliza si no cabe) con: emojis, historial del portapapeles, **deshacer**, **rehacer**, **seleccionar todo**, **copiar**, **pegar**, **flechas del cursor** (mantenidas se repiten) y ajustes. El panel del portapapeles trae su propia barra (cursor ↑↓←→, deshacer, cortar, copiar, pegar, seleccionar todo, cerrar), tarjetas en dos columnas con **pin** para fijar, y abajo ABC, espacio y borrar. **Mantén pulsado pegar** también abre el historial de lo que copiaste (se guarda solo en el teléfono, lo que copias mientras el teclado está activo; se puede apagar o borrar).
 - Borrado que se repite al mantener, doble espacio = punto, vibración y vista previa de tecla (todo se puede apagar).

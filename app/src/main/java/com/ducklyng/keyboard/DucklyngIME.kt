@@ -31,7 +31,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
     private var lastShiftTap = 0L
     private var lastSpace = 0L
     private var builtHeightLevel = -1
-    private var builtDark = false
+    private var builtTheme = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -48,7 +48,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreateInputView(): View {
         builtHeightLevel = Prefs.heightLevel(this)
-        builtDark = Palette.isDark(this)
+        builtTheme = Palette.themeKey(this)
         val heightPx = Dims.totalPx(this)
         val root = FrameLayout(this)
         root.setBackgroundColor(Palette.of(this).bg)
@@ -98,7 +98,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (builtHeightLevel != Prefs.heightLevel(this) || builtDark != Palette.isDark(this)) {
+        if (builtHeightLevel != Prefs.heightLevel(this) || builtTheme != Palette.themeKey(this)) {
             setInputView(onCreateInputView())
         }
         captureClip()

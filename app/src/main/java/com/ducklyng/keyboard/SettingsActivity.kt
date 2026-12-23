@@ -27,6 +27,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** Pantalla principal de la app: guía para activar el teclado y ajustes. */
@@ -44,6 +45,10 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(ColorDrawable(pal.bg))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -160,6 +165,60 @@ class SettingsActivity : Activity() {
             if (idx >= 0) Prefs.setHeightLevel(this, idx)
         }
         opts.addView(group)
+
+        // apariencia
+        val look = card(col)
+        look.addView(title("Apariencia"))
+        look.addView(body("Modo").apply { setPadding(0, dp(6), 0, dp(2)) })
+        val modeGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val modeLabels = listOf("Automático", "Oscuro", "Claro")
+        val modeIds = modeLabels.map { View.generateViewId() }
+        val modeStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        modeLabels.forEachIndexed { i, l ->
+            modeGroup.addView(RadioButton(this).apply {
+                id = modeIds[i]
+                text = l
+                setTextColor(pal.text)
+                buttonTintList = ColorStateList(modeStates, intArrayOf(pal.accent, pal.hint))
+            }, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        modeGroup.check(modeIds[Prefs.themeMode(this)])
+        modeGroup.setOnCheckedChangeListener { _, checkedId ->
+            val idx = modeIds.indexOf(checkedId)
+            if (idx >= 0 && idx != Prefs.themeMode(this)) {
+                Prefs.setThemeMode(this, idx)
+                recreate()
+            }
+        }
+        look.addView(modeGroup)
+        look.addView(body("Color").apply { setPadding(0, dp(14), 0, dp(8)) })
+        val swatches = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val current = Prefs.accentIndex(this)
+        Palette.ACCENTS.forEachIndexed { i, (name, color) ->
+            val dot = View(this).apply {
+                contentDescription = name
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(color)
+                    if (i == current) setStroke(dp(3), pal.text) else setStroke(dp(1), cardBorder)
+                }
+                setOnClickListener {
+                    if (i != Prefs.accentIndex(this@SettingsActivity)) {
+                        Prefs.setAccentIndex(this@SettingsActivity, i)
+                        recreate()
+                    }
+                }
+            }
+            swatches.addView(dot, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            })
+        }
+        look.addView(swatches)
+        look.addView(body("El cambio se aplica al teclado la próxima vez que lo abras.").apply {
+            setPadding(0, dp(10), 0, 0)
+            textSize = 13f
+        })
 
         // portapapeles
         val clip = card(col)

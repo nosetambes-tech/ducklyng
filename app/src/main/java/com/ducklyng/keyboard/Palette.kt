@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.util.TypedValue
 
-class Palette(
+data class Palette(
     val bg: Int,
     val key: Int,
     val fnKey: Int,
@@ -45,11 +45,37 @@ class Palette(
             shadow = 0xFFC9C3B3.toInt(),
         )
 
-        fun isDark(context: Context): Boolean =
-            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+        /** Colores de acento a elegir: nombre y color. */
+        val ACCENTS: List<Pair<String, Int>> = listOf(
+            "Dorado" to 0xFFF2C14E.toInt(),
+            "Azul" to 0xFF5AA9FF.toInt(),
+            "Verde" to 0xFF4CD08A.toInt(),
+            "Menta" to 0xFF3FD0C9.toInt(),
+            "Rosa" to 0xFFFF6FA8.toInt(),
+            "Morado" to 0xFFA98BFF.toInt(),
+            "Rojo" to 0xFFFF6B6B.toInt(),
+            "Naranja" to 0xFFFF9248.toInt(),
+        )
 
-        fun of(context: Context): Palette = if (isDark(context)) DARK else LIGHT
+        fun isDark(context: Context): Boolean = when (Prefs.themeMode(context)) {
+            1 -> true
+            2 -> false
+            else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        }
+
+        /** Cambia cuando cambia el modo o el acento: sirve para saber si hay que reconstruir las vistas. */
+        fun themeKey(context: Context): Int =
+            (if (isDark(context)) 1 else 0) + 2 * Prefs.accentIndex(context)
+
+        fun of(context: Context): Palette {
+            val base = if (isDark(context)) DARK else LIGHT
+            val accent = ACCENTS[Prefs.accentIndex(context)].second
+            val lum = (0.299 * ((accent shr 16) and 0xFF) + 0.587 * ((accent shr 8) and 0xFF) +
+                0.114 * (accent and 0xFF)) / 255.0
+            val onAccent = if (lum > 0.55) 0xFF15110A.toInt() else 0xFFFFFFFF.toInt()
+            return base.copy(accent = accent, onAccent = onAccent)
+        }
     }
 }
 
