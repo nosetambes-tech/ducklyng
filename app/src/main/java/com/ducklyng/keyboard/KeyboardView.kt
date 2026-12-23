@@ -28,6 +28,7 @@ class KeyboardView(context: Context) : View(context) {
     interface Listener {
         fun onText(text: String)
         fun onCode(code: Int)
+        fun onSuggestion(word: String)
     }
 
     var listener: Listener? = null
@@ -60,6 +61,17 @@ class KeyboardView(context: Context) : View(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     // franja superior desplazable cuando los botones no caben
+    /** Sugerencias del diccionario: si hay, se muestran en la franja en lugar de los botones. */
+    var suggestions: List<String> = emptyList()
+        set(value) {
+            if (value == field) return
+            field = value
+            suggestKeys = value.map { Key(it, Codes.SUGGEST, style = Style.CHIP) }
+            layoutSuggest()
+            invalidate()
+        }
+    private var suggestKeys: List<Key> = emptyList()
+
     private var stripScroll = 0f
     private var stripMaxScroll = 0f
     private var chipAreaLeft = 0f
@@ -194,11 +206,26 @@ class KeyboardView(context: Context) : View(context) {
             k.x = startX + i * chipW
             k.y = (stripH - chipH) / 2
         }
+        layoutSuggest()
+    }
+
+    private fun layoutSuggest() {
+        val n = suggestKeys.size
+        if (n == 0 || width <= 0) return
+        val areaW = width - chipAreaLeft - dp(6f)
+        val cellW = areaW / n
+        for ((i, k) in suggestKeys.withIndex()) {
+            k.x = chipAreaLeft + i * cellW
+            k.w = cellW
+            k.y = 0f
+            k.h = stripH
+        }
     }
 
     private fun keyAt(x: Float, y: Float): Key? {
         if (y < stripH) {
             if (x < chipAreaLeft) return null
+            if (suggestKeys.isNotEmpty()) return suggestKeys.firstOrNull { x >= it.x && x < it.x + it.w }
             val xs = x + stripScroll
             return stripKeys.firstOrNull { xs >= it.x && xs < it.x + it.w }
         }
@@ -225,11 +252,15 @@ class KeyboardView(context: Context) : View(context) {
             it.alpha = 235
             it.draw(canvas)
         }
-        canvas.save()
-        canvas.clipRect(chipAreaLeft, 0f, width.toFloat(), stripH)
-        canvas.translate(-stripScroll, 0f)
-        for (k in stripKeys) drawKey(canvas, k)
-        canvas.restore()
+        if (suggestKeys.isNotEmpty()) {
+            drawSuggestions(canvas)
+        } else {
+            canvas.save()
+            canvas.clipRect(chipAreaLeft, 0f, width.toFloat(), stripH)
+            canvas.translate(-stripScroll, 0f)
+            for (k in stripKeys) drawKey(canvas, k)
+            canvas.restore()
+        }
         for (row in rows) for (k in row) drawKey(canvas, k)
 
         for (i in 0 until pointers.size()) {
@@ -237,6 +268,40 @@ class KeyboardView(context: Context) : View(context) {
             val k = st.key ?: continue
             if (st.alts != null) drawPopup(canvas, k, st)
             else if (previewEnabled && k.code == 0) drawPreview(canvas, k)
+        }
+    }
+
+    private fun drawSuggestions(c: Canvas) {
+        val p = palette
+        for ((i, k) in suggestKeys.withIndex()) {
+            if (isPressed(k)) {
+                rect.set(k.x + dp(3f), dp(5f), k.x + k.w - dp(3f), stripH - dp(5f))
+                keyPaint.color = p.pressed
+                c.drawRoundRect(rect, dp(12f), dp(12f), keyPaint)
+            }
+            if (i > 0) {
+                keyPaint.color = p.hint
+                keyPaint.alpha = 90
+                c.drawRect(k.x - dp(0.5f), dp(14f), k.x + dp(0.5f), stripH - dp(14f), keyPaint)
+                keyPaint.alpha = 255
+            }
+            textPaint.typeface = if (i == 0) mediumFace else regularFace
+            textPaint.color = p.text
+            textPaint.textAlign = Paint.Align.CENTER
+            var size = sp(17f)
+            textPaint.textSize = size
+            val avail = k.w - dp(14f)
+            while (textPaint.measureText(k.label) > avail && size > sp(11f)) {
+                size -= sp(1f)
+                textPaint.textSize = size
+            }
+            var label = k.label
+            while (label.length > 2 && textPaint.measureText("$label…") > avail && textPaint.measureText(label) > avail) {
+                label = label.dropLast(1)
+            }
+            if (label.length < k.label.length) label += "…"
+            val fm = textPaint.fontMetrics
+            c.drawText(label, k.x + k.w / 2, stripH / 2 - (fm.ascent + fm.descent) / 2, textPaint)
         }
     }
 
@@ -438,7 +503,7 @@ class KeyboardView(context: Context) : View(context) {
     private fun drawChevron(c: Canvas, cx: Float, cy: Float, color: Int, dir: Int) {
         iconStroke.color = color
         iconStroke.strokeWidth = dp(2.1f)
-        val a = dp(3f) * dir
+        val a = -dp(3f) * dir
         c.drawLine(cx + a, cy - dp(6.5f), cx - a, cy, iconStroke)
         c.drawLine(cx - a, cy, cx + a, cy + dp(6.5f), iconStroke)
     }
@@ -612,7 +677,7 @@ class KeyboardView(context: Context) : View(context) {
                 invalidate()
                 return
             }
-            if (stripMaxScroll > 0f && Math.abs(x - st.downX) > touchSlop) {
+            if (stripMaxScroll > 0f && suggestKeys.isEmpty() && Math.abs(x - st.downX) > touchSlop) {
                 st.scrolling = true
                 stopTimers(st)
                 st.key = null
@@ -642,7 +707,11 @@ class KeyboardView(context: Context) : View(context) {
         } else if (!st.consumed) {
             val k = st.key
             if (k != null) {
-                if (k.code == 0) listener?.onText(cased(k.label)) else listener?.onCode(k.code)
+                when (k.code) {
+                    0 -> listener?.onText(cased(k.label))
+                    Codes.SUGGEST -> listener?.onSuggestion(k.label)
+                    else -> listener?.onCode(k.code)
+                }
             }
         }
         invalidate()

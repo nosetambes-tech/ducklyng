@@ -146,6 +146,12 @@ class SettingsActivity : Activity() {
         opts.addView(toggle("Mayúscula automática", Prefs.AUTO_CAP))
         opts.addView(toggle("Vista previa de la tecla", Prefs.PREVIEW))
         opts.addView(toggle("Doble espacio escribe punto", Prefs.DOUBLE_SPACE))
+        opts.addView(toggle("Diccionario: sugerencias de palabras", Prefs.SUGGEST))
+        opts.addView(toggle("Aprender las palabras que escribo", Prefs.LEARN))
+        opts.addView(secondaryButton("Borrar palabras aprendidas") {
+            Dictionary.clearLearned(this)
+            Toast.makeText(this, "Palabras aprendidas borradas", Toast.LENGTH_SHORT).show()
+        })
         opts.addView(body("Altura del teclado").apply { setPadding(0, dp(14), 0, dp(2)) })
         val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val labels = listOf("Baja", "Normal", "Alta")
@@ -235,9 +241,17 @@ class SettingsActivity : Activity() {
         priv.addView(title("Privacidad"))
         priv.addView(body(
             "Esta app no tiene permiso de internet: nada de lo que escribes sale de tu teléfono y el teclado " +
-                "no guarda lo que tecleas. Solo el historial del portapapeles se guarda aquí, " +
-                "y puedes apagarlo o borrarlo cuando quieras."
+                "no guarda lo que tecleas. Solo se guardan en el teléfono el historial del portapapeles y, si " +
+                "lo dejas activado, las palabras nuevas que no están en el diccionario (nunca en campos de " +
+                "contraseña, correo o direcciones web). Puedes apagarlo o borrarlo cuando quieras."
         ))
+        priv.addView(body(
+            "Diccionario: lista de palabras en español basada en FrequencyWords de Hermit Dave " +
+                "(licencia CC BY-SA 4.0)."
+        ).apply {
+            textSize = 12f
+            setPadding(0, dp(10), 0, 0)
+        })
     }
 
     override fun onResume() {

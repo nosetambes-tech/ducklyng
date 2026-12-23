@@ -22,6 +22,7 @@ object Codes {
     const val CURSOR_UP = -18
     const val CURSOR_DOWN = -19
     const val CUT = -20
+    const val SUGGEST = -30
 }
 
 enum class Style { NORMAL, FUNCTION, ACCENT, CHIP }
@@ -80,8 +81,8 @@ object Layouts {
     private fun bottomRow(first: Key): List<Key> = listOf(
         first,
         sym(","),
-        Key("", Codes.SPACE, 4.1f),
         sym("."),
+        Key("", Codes.SPACE, 4.1f),
         sym("?"),
         Key("↵", Codes.ENTER, 1.6f, Style.ACCENT),
     )

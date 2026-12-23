@@ -32,11 +32,14 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
     private var lastSpace = 0L
     private var builtHeightLevel = -1
     private var builtTheme = -1
+    private var suggestAllowed = false
+    private var learnAllowed = false
 
     override fun onCreate() {
         super.onCreate()
         clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.addPrimaryClipChangedListener(clipListener)
+        Dictionary.load(this)
     }
 
     override fun onDestroy() {
@@ -108,6 +111,23 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
         kv.vibrateEnabled = Prefs.get(this, Prefs.VIBRATE)
         showKeyboardPanel()
 
+        // diccionario: no en contraseñas, correos ni direcciones web
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        val cls0 = info.inputType and InputType.TYPE_MASK_CLASS
+        val sensitiveField = (cls0 == InputType.TYPE_CLASS_TEXT && (
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_URI
+            )) || (cls0 == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val isText = cls0 == InputType.TYPE_CLASS_TEXT
+        suggestAllowed = isText && !sensitiveField && Prefs.get(this, Prefs.SUGGEST)
+        learnAllowed = suggestAllowed && Prefs.get(this, Prefs.LEARN) &&
+            (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        kv.suggestions = emptyList()
+
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         page = if (cls == InputType.TYPE_CLASS_NUMBER ||
             cls == InputType.TYPE_CLASS_PHONE ||
@@ -124,15 +144,72 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         applyAutoCap()
+        updateSuggestions()
+    }
+
+    // ------------------------------------------------------------------ diccionario
+
+    /** Letras justo antes del cursor (la palabra que se está escribiendo). */
+    private fun currentWord(): String {
+        val ic = currentInputConnection ?: return ""
+        val before = ic.getTextBeforeCursor(32, 0)?.toString() ?: return ""
+        var i = before.length
+        while (i > 0 && before[i - 1].isLetter()) i--
+        if (before.length - i > 25) return ""
+        return before.substring(i)
+    }
+
+    private fun updateSuggestions() {
+        val kv = keyboard ?: return
+        if (!suggestAllowed || page != Page.LETTERS) {
+            kv.suggestions = emptyList()
+            return
+        }
+        val ic = currentInputConnection
+        // si el cursor está en medio de una palabra no se sugiere nada
+        val after = ic?.getTextAfterCursor(1, 0)
+        val w = if (after != null && after.isNotEmpty() && after[0].isLetter()) "" else currentWord()
+        if (w.isEmpty()) {
+            kv.suggestions = emptyList()
+            return
+        }
+        kv.suggestions = Dictionary.suggest(this, w)
+    }
+
+    /** Antes de escribir un espacio o signo: apunta la palabra que acabas de terminar. */
+    private fun learnCurrentWord() {
+        if (!learnAllowed) return
+        val w = currentWord()
+        if (w.isNotEmpty()) Dictionary.learn(this, w)
+    }
+
+    override fun onSuggestion(word: String) {
+        val ic = currentInputConnection ?: return
+        val typed = currentWord()
+        val cased = when {
+            typed.length > 1 && typed.all { it.isUpperCase() } -> word.uppercase()
+            typed.isNotEmpty() && typed[0].isUpperCase() -> word.replaceFirstChar { it.uppercase() }
+            else -> word
+        }
+        ic.beginBatchEdit()
+        if (typed.isNotEmpty()) ic.deleteSurroundingText(typed.length, 0)
+        ic.commitText("$cased ", 1)
+        ic.endBatchEdit()
+        lastSpace = 0L
+        if (shift == ShiftState.ON) setShift(ShiftState.OFF)
+        applyAutoCap()
+        updateSuggestions()
     }
 
     // ------------------------------------------------------------------ teclas
 
     override fun onText(text: String) {
+        if (text.length == 1 && !text[0].isLetter()) learnCurrentWord()
         currentInputConnection?.commitText(text, 1)
         lastSpace = 0L
         if (shift == ShiftState.ON) setShift(ShiftState.OFF)
         applyAutoCap()
+        updateSuggestions()
     }
 
     override fun onCode(code: Int) {
@@ -222,6 +299,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
         page = p
         keyboard?.setPage(p)
         if (p == Page.LETTERS) applyAutoCap()
+        updateSuggestions()
     }
 
     /** Mayúscula automática al empezar frase/campo, según lo que pida el campo de texto. */
@@ -245,10 +323,12 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
         }
         lastSpace = 0L
         applyAutoCap()
+        updateSuggestions()
     }
 
     private fun pressEnter() {
         val ic = currentInputConnection ?: return
+        learnCurrentWord()
         val info = currentInputEditorInfo
         val options = info?.imeOptions ?: 0
         val action = options and EditorInfo.IME_MASK_ACTION
@@ -263,6 +343,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
 
     private fun pressSpace() {
         val ic = currentInputConnection ?: return
+        learnCurrentWord()
         val now = SystemClock.uptimeMillis()
         var handled = false
         if (Prefs.get(this, Prefs.DOUBLE_SPACE) && now - lastSpace < 350) {
@@ -276,6 +357,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
         if (!handled) ic.commitText(" ", 1)
         lastSpace = if (handled) 0L else now
         applyAutoCap()
+        updateSuggestions()
     }
 
     private fun paste() {

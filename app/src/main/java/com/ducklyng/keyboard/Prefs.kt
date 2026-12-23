@@ -10,6 +10,8 @@ object Prefs {
     const val PREVIEW = "preview"
     const val DOUBLE_SPACE = "double_space"
     const val CLIP_HISTORY = "clip_history"
+    const val SUGGEST = "suggest"
+    const val LEARN = "learn"
     private const val HEIGHT = "height"
     private const val THEME_MODE = "theme_mode"
     private const val ACCENT = "accent"
