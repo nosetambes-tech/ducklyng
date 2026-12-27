@@ -259,7 +259,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             Toast.makeText(this, "Selecciona texto para copiarlo", Toast.LENGTH_SHORT).show()
             return
         }
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Ducklyng", sel))
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Tecladito", sel))
         captureClip()
         clipPanel?.takeIf { it.visibility == View.VISIBLE }?.refresh()
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show()
@@ -272,7 +272,7 @@ class DucklyngIME : InputMethodService(), KeyboardView.Listener {
             Toast.makeText(this, "Selecciona texto para cortarlo", Toast.LENGTH_SHORT).show()
             return
         }
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Ducklyng", sel))
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Tecladito", sel))
         captureClip()
         ic.commitText("", 1)
         clipPanel?.takeIf { it.visibility == View.VISIBLE }?.refresh()

@@ -248,8 +248,7 @@ class KeyboardView(context: Context) : View(context) {
             val l = dp(12f).toInt()
             val t = ((stripH - sz) / 2).toInt()
             it.setBounds(l, t, l + sz, t + sz)
-            it.setTint(p.text)
-            it.alpha = 235
+            it.alpha = 255
             it.draw(canvas)
         }
         if (suggestKeys.isNotEmpty()) {
@@ -378,7 +377,7 @@ class KeyboardView(context: Context) : View(context) {
                     drawText(c, label, cx, cy, sp(15f), fg, bold = true)
                 }
             }
-            Codes.SPACE -> drawText(c, "D U C K L Y N G", cx, cy, sp(10f), p.hint)
+            Codes.SPACE -> drawText(c, "T E C L A D I T O", cx, cy, sp(10f), p.hint)
             Codes.SYMBOLS, Codes.LETTERS, Codes.SYMBOLS2 -> drawText(c, k.label, cx, cy, sp(14f), fg, bold = true)
             else -> {
                 drawText(c, displayLabel(k), cx, cy, sp(22f), fg)

@@ -71,16 +71,11 @@ class SettingsActivity : Activity() {
         val badge = ImageView(this).apply {
             setImageResource(R.drawable.ic_duck_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF0E0F13.toInt())
-            }
         }
         header.addView(badge, LinearLayout.LayoutParams(dp(88), dp(88)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(TextView(this).apply {
-            text = "Ducklyng"
+            text = "Tecladito"
             textSize = 28f
             typeface = medium
             setTextColor(pal.text)
@@ -98,7 +93,7 @@ class SettingsActivity : Activity() {
         // paso 1
         val step1 = card(col)
         step1.addView(title("1  ·  Activar el teclado"))
-        step1.addView(body("En la lista que se abre, enciende «Ducklyng»."))
+        step1.addView(body("En la lista que se abre, enciende «Tecladito»."))
         step1.addView(primaryButton("Abrir ajustes de teclados") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         })
@@ -108,7 +103,7 @@ class SettingsActivity : Activity() {
         // paso 2
         val step2 = card(col)
         step2.addView(title("2  ·  Usarlo como teclado actual"))
-        step2.addView(body("Elige «Ducklyng» en el selector. Después, toca cualquier campo de texto para escribir."))
+        step2.addView(body("Elige «Tecladito» en el selector. Después, toca cualquier campo de texto para escribir."))
         step2.addView(primaryButton("Elegir teclado") {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })

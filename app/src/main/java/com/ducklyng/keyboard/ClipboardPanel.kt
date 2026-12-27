@@ -120,7 +120,7 @@ class ClipboardPanel(context: Context, private val callbacks: Callbacks) : Linea
         scroll.scrollTo(0, 0)
 
         if (!Prefs.get(context, Prefs.CLIP_HISTORY)) {
-            list.addView(message("El historial del portapapeles está apagado. Puedes encenderlo en los ajustes de Ducklyng."))
+            list.addView(message("El historial del portapapeles está apagado. Puedes encenderlo en los ajustes de Tecladito."))
             return
         }
         val items = ClipHistory.all(context)

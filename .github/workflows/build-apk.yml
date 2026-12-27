@@ -34,12 +34,12 @@ jobs:
           ./gradlew --no-daemon :app:assembleRelease
 
       - name: Preparar archivo
-        run: cp app/build/outputs/apk/release/app-release.apk Ducklyng-Teclado.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Tecladito.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ducklyng-Teclado-apk
-          path: Ducklyng-Teclado.apk
+          name: Tecladito-apk
+          path: Tecladito.apk
 
       - name: Publicar en Releases (última versión)
         if: github.ref == 'refs/heads/main'
@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Ducklyng-Teclado.apk \
-            --title "Ducklyng Teclado (última versión)" \
+          gh release create latest Tecladito.apk \
+            --title "Tecladito (última versión)" \
             --notes "APK compilado automáticamente desde el commit ${GITHUB_SHA::7}." \
             --target "$GITHUB_SHA"
